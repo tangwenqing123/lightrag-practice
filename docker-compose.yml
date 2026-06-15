@@ -1,0 +1,66 @@
+version: "3.8"
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: lightrag-ollama
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    # GPU 加速（如果有 NVIDIA GPU）
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+    ports:
+      - "11434:11434"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:11434/api/tags"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  lightrag:
+    build: .
+    container_name: lightrag-server
+    restart: unless-stopped
+    depends_on:
+      ollama:
+        condition: service_healthy
+    ports:
+      - "9621:9621"
+    volumes:
+      - rag_storage:/app/rag_storage
+      - ./inputs:/app/inputs
+      - ./lightrag.log:/app/lightrag.log
+    environment:
+      # DeepSeek API 配置（从 .env 文件或环境变量传入）
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY}
+      - DEEPSEEK_BASE_URL=https://api.deepseek.com/v1
+      - DEEPSEEK_MODEL=deepseek-chat
+
+      # Embedding 走 Docker 内的 Ollama 服务
+      - EMBEDDING_BINDING_HOST=http://ollama:11434
+      - EMBEDDING_BINDING=ollama
+      - EMBEDDING_MODEL=bge-m3
+
+      # 端口固定
+      - PORT=9621
+      - SERVER_PORT=9621
+    # 启动后自动拉取 bge-m3 模型
+    command: >
+      sh -c "
+        echo 'Waiting for Ollama...' &&
+        sleep 5 &&
+        curl -s http://ollama:11434/api/pull -d '{\"name\":\"bge-m3\"}' > /dev/null 2>&1 &
+        echo 'Starting LightRAG server...' &&
+        echo yes | python start_server.py
+      "
+
+volumes:
+  ollama_data:
+  rag_storage:

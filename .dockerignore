@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# Environment - don't ship real secrets
+.env
+.env.*.local
+
+# Runtime data
+rag_storage/
+inputs/__parsed__/
+*.log
+
+# Large test files
+*.txt
+!requirements.txt
+!*.py
+!*.yml
+!*.yaml
+!*.md
+!*.dockerignore
+!*.gitignore
+!Dockerfile
+!.env.example
